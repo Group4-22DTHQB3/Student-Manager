@@ -5,8 +5,10 @@ import Input from "../components/Input";
 import Select from "../components/Select";
 import Modal from "../components/Modal";
 import ConfirmModal from "../components/ConfirmModal";
+import departmentService from "../services/departmentService";
+import classService from "../services/classService";
 
-export default function ClassDeptPage({ depts, setDepts, classes, setClasses }) {
+export default function ClassDeptPage({ depts, setDepts, classes, setClasses, loadAllData }) {
   const [deptSearch, setDeptSearch] = useState("");
   const [classSearch, setClassSearch] = useState("");
   const [deptModal, setDeptModal] = useState(null);
@@ -30,11 +32,24 @@ export default function ClassDeptPage({ depts, setDepts, classes, setClasses }) 
 
   const handleDeleteConfirm = () => {
     if (deleteTarget.type === "dept") {
-      setDepts((prev) => prev.filter((d) => d.id !== deleteTarget.item.id));
+      departmentService
+        .delete(deleteTarget.item._id)
+        .then(() => {
+          loadAllData();
+          setDepts((prev) => prev.filter((d) => d._id !== deleteTarget.item._id));
+        })
+        .catch((error) => alert(error.response?.data?.message || "Không thể xóa khoa."))
+        .finally(() => setDeleteTarget(null));
     } else {
-      setClasses((prev) => prev.filter((c) => c.id !== deleteTarget.item.id));
+      classService
+        .delete(deleteTarget.item._id)
+        .then(() => {
+          loadAllData();
+          setClasses((prev) => prev.filter((c) => c._id !== deleteTarget.item._id));
+        })
+        .catch((error) => alert(error.response?.data?.message || "Không thể xóa lớp."))
+        .finally(() => setDeleteTarget(null));
     }
-    setDeleteTarget(null);
   };
 
   return (
@@ -61,7 +76,7 @@ export default function ClassDeptPage({ depts, setDepts, classes, setClasses }) 
                 <td style={S.td}>{d.name}</td>
                 <td style={S.td}>
                   <div style={S.row(6)}>
-                    <Btn size="sm" onClick={() => { setDeptForm({ id: d.id, name: d.name }); setDeptModal({ mode: "edit" }); }}>Edit</Btn>
+                    <Btn size="sm" onClick={() => { setDeptForm({ id: d.id, name: d.name }); setDeptModal({ mode: "edit", item: d }); }}>Edit</Btn>
                     <Btn size="sm" variant="danger" onClick={() => setDeleteTarget({ type: "dept", item: d })}>Delete</Btn>
                   </div>
                 </td>
@@ -92,7 +107,7 @@ export default function ClassDeptPage({ depts, setDepts, classes, setClasses }) 
                 <td style={S.td}>{c.dept}</td>
                 <td style={S.td}>
                   <div style={S.row(6)}>
-                    <Btn size="sm" onClick={() => { setClassForm({ id: c.id, name: c.name, dept: c.dept }); setClassModal({ mode: "edit" }); }}>Edit</Btn>
+                    <Btn size="sm" onClick={() => { setClassForm({ id: c.id, name: c.name, dept: c.dept }); setClassModal({ mode: "edit", item: c }); }}>Edit</Btn>
                     <Btn size="sm" variant="danger" onClick={() => setDeleteTarget({ type: "class", item: c })}>Delete</Btn>
                   </div>
                 </td>
@@ -109,9 +124,19 @@ export default function ClassDeptPage({ depts, setDepts, classes, setClasses }) 
           <div style={{ marginBottom: 20 }}><label style={S.label}>Department Name</label><Input value={deptForm.name} onChange={(v) => setDeptForm((f) => ({ ...f, name: v }))} /></div>
           <div style={{ ...S.row(10), justifyContent: "flex-end" }}>
             <Btn onClick={() => {
-              if (deptModal.mode === "add") setDepts((p) => [...p, deptForm]);
-              else setDepts((p) => p.map((d) => (d.id === deptForm.id ? deptForm : d)));
-              setDeptModal(null);
+              if (deptModal.mode === "add") {
+                departmentService
+                  .create(deptForm)
+                  .then((newDept) => setDepts((p) => [...p, newDept]))
+                  .catch((error) => alert(error.response?.data?.message || "Không thể thêm khoa."))
+                  .finally(() => setDeptModal(null));
+              } else {
+                departmentService
+                  .update(deptModal.item._id, deptForm)
+                  .then((updated) => setDepts((p) => p.map((d) => (d._id === updated._id ? updated : d))))
+                  .catch((error) => alert(error.response?.data?.message || "Không thể cập nhật khoa."))
+                  .finally(() => setDeptModal(null));
+              }
             }}>Save</Btn>
             <Btn variant="secondary" onClick={() => setDeptModal(null)}>Cancel</Btn>
           </div>
@@ -126,9 +151,21 @@ export default function ClassDeptPage({ depts, setDepts, classes, setClasses }) 
           <div style={{ marginBottom: 20 }}><label style={S.label}>Department</label><Select value={classForm.dept} onChange={(v) => setClassForm((f) => ({ ...f, dept: v }))} options={depts.map((d) => d.name)} /></div>
           <div style={{ ...S.row(10), justifyContent: "flex-end" }}>
             <Btn onClick={() => {
-              if (classModal.mode === "add") setClasses((p) => [...p, classForm]);
-              else setClasses((p) => p.map((c) => (c.id === classForm.id ? classForm : c)));
-              setClassModal(null);
+              const dept = depts.find((d) => d.name === classForm.dept);
+              const payload = { ...classForm, departmentId: dept?._id || "" };
+              if (classModal.mode === "add") {
+                classService
+                  .create(payload)
+                  .then((newClass) => setClasses((p) => [...p, newClass]))
+                  .catch((error) => alert(error.response?.data?.message || "Không thể thêm lớp."))
+                  .finally(() => setClassModal(null));
+              } else {
+                classService
+                  .update(classModal.item._id, payload)
+                  .then((updated) => setClasses((p) => p.map((c) => (c._id === updated._id ? updated : c))))
+                  .catch((error) => alert(error.response?.data?.message || "Không thể cập nhật lớp."))
+                  .finally(() => setClassModal(null));
+              }
             }}>Save</Btn>
             <Btn variant="secondary" onClick={() => setClassModal(null)}>Cancel</Btn>
           </div>

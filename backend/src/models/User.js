@@ -1,5 +1,4 @@
-import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema({
   username: {
@@ -9,50 +8,38 @@ const userSchema = new mongoose.Schema({
     trim: true,
     lowercase: true
   },
-
   password: {
     type: String,
     required: true
   },
-
   fullName: {
     type: String,
     required: true,
     trim: true
   },
-
   email: {
     type: String,
     required: true,
     unique: true,
     lowercase: true
   },
-
   role: {
     type: String,
-    enum: ['staff', 'lecture'],   // Chỉ 2 vai trò như bạn yêu cầu
+    enum: ["admin", "staff", "lecture"],
     required: true
   },
-
-  // Thông tin bổ sung
-  phone: String,
+  phone: {
+    type: String,
+    trim: true
+  },
   isActive: {
     type: Boolean,
     default: true
-  },
-
-}, { timestamps: true });
-
-// Hash password trước khi lưu
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  this.password = await bcrypt.hash(this.password, 12);
-  next();
+  }
+}, {
+  timestamps: true
 });
 
-// Method so sánh password
-userSchema.methods.comparePassword = async function (candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
-};
 
-export default mongoose.model('User', userSchema);
+const User = mongoose.model("User", userSchema);
+export default User;

@@ -5,6 +5,7 @@ import Input from "../components/Input";
 import Select from "../components/Select";
 import Modal from "../components/Modal";
 import ConfirmModal from "../components/ConfirmModal";
+import studentService from "../services/studentService";
 
 const EMPTY_FORM = { id: "", name: "", dob: "", gender: "", dept: "", cls: "", email: "" };
 
@@ -40,22 +41,52 @@ export default function StudentManagementPage({
   };
 
   const openEdit = (s) => {
-    setForm({ id: s.id, name: s.name, dob: s.dob, gender: s.gender, dept: s.dept, cls: s.cls, email: s.email });
+    setForm({
+      id: s.id,
+      name: s.name,
+      dob: s.dob,
+      gender: s.gender,
+      dept: s.dept,
+      cls: s.cls,
+      email: s.email,
+    });
     setModal({ mode: "edit", student: s });
   };
 
-  const handleSave = () => {
-    if (modal.mode === "add") {
-      setStudents((prev) => [...prev, form]);
-    } else {
-      setStudents((prev) => prev.map((s) => (s.id === form.id ? { ...s, ...form } : s)));
-    }
-    setModal(null);
+  const toPayload = (formData) => {
+    const dept = depts.find((d) => d.name === formData.dept);
+    const cls = classes.find((c) => c.name === formData.cls);
+    return {
+      ...formData,
+      deptId: dept?._id || "",
+      classId: cls?._id || "",
+    };
   };
 
-  const handleDelete = () => {
-    setStudents((prev) => prev.filter((s) => s.id !== deleteTarget.id));
-    setDeleteTarget(null);
+  const handleSave = async () => {
+    try {
+      const payload = toPayload(form);
+      if (modal.mode === "add") {
+        const created = await studentService.create(payload);
+        setStudents((prev) => [...prev, created]);
+      } else {
+        const updated = await studentService.update(modal.student._id, payload);
+        setStudents((prev) => prev.map((s) => (s._id === updated._id ? updated : s)));
+      }
+      setModal(null);
+    } catch (error) {
+      alert(error.response?.data?.message || "Không thể lưu sinh viên.");
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await studentService.delete(deleteTarget._id);
+      setStudents((prev) => prev.filter((s) => s._id !== deleteTarget._id));
+      setDeleteTarget(null);
+    } catch (error) {
+      alert(error.response?.data?.message || "Không thể xóa sinh viên.");
+    }
   };
 
   const setField = (key) => (val) => setForm((f) => ({ ...f, [key]: val }));

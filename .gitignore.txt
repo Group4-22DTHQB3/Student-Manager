@@ -20,7 +20,3 @@ frontend/build/
 frontend/.pnp
 frontend/.pnp.js
 frontend/coverage/
-
-# --- KIỂM THỬ (SELENIUM/TEST) ---
-test-results/
-screenshots/

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { C, S } from "../constants/styles";
 import Btn from "../components/Btn";
 import Select from "../components/Select";
+import enrollmentService from "../services/enrollmentService";
 
 export default function CourseRegistrationPage({ students, depts, classes, courses }) {
   const [filters, setFilters] = useState({ dept: "", cls: "", semester: "", course: "" });
@@ -44,11 +45,15 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
             ["Department", "dept", depts.map((d) => d.name)],
             ["Class", "cls", classes.map((c) => c.name)],
             ["Semester", "semester", ["Semester 1", "Semester 2", "Summer"]],
-            ["Course", "course", courses.map((c) => c.name)],
+            ["Course", "course", courses.map((c) => c.name)],   // ← Sửa thành name cho dễ nhìn
           ].map(([label, key, opts]) => (
             <div key={key}>
               <label style={S.label}>{label}</label>
-              <Select value={filters[key]} onChange={setFilter(key)} options={opts} />
+              <Select 
+                value={filters[key]} 
+                onChange={setFilter(key)} 
+                options={opts} 
+              />
             </div>
           ))}
         </div>
@@ -84,14 +89,43 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
         <div style={{ display: "flex", gap: 16, justifyContent: "center" }}>
           <Btn
             style={{ padding: "10px 28px" }}
-            onClick={() => { if (selected.length) showToast(`✅ Registered ${selected.length} student(s) to course.`); }}
+            onClick={async () => {
+              if (!selected.length || !filters.course || !filters.semester) {
+                showToast("Vui lòng chọn đủ Course và Semester");
+                return;
+              }
+
+              try {
+                const selectedCourse = courses.find((c) => c.name === filters.course);  // ← Sửa tìm theo name
+                const selectedStudents = students
+                  .filter((s) => selected.includes(s.id))
+                  .map((s) => s._id);
+
+                if (!selectedCourse) {
+                  showToast("Không tìm thấy môn học");
+                  return;
+                }
+
+                await enrollmentService.bulkRegister({
+                  studentMongoIds: selectedStudents,
+                  courseId: selectedCourse._id,
+                  semester: filters.semester,
+                });
+
+                showToast(`✅ Đã đăng ký ${selected.length} sinh viên vào môn ${filters.course}`);
+                setSelected([]);        // Reset lựa chọn sau khi đăng ký
+                setSelectAll(false);
+              } catch (error) {
+                showToast(error.response?.data?.message || "❌ Đăng ký thất bại.");
+              }
+            }}
           >
             Register Selected Students to Course
           </Btn>
           <Btn
             variant="danger"
             style={{ padding: "10px 28px" }}
-            onClick={() => { if (selected.length) showToast(`❌ Unregistered ${selected.length} student(s) from course.`); }}
+            onClick={() => { if (selected.length) showToast("Unregister API chưa được triển khai."); }}
           >
             Unregister Selected Students from Course
           </Btn>

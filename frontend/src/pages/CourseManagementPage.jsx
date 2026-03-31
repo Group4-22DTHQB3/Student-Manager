@@ -5,10 +5,11 @@ import Input from "../components/Input";
 import Select from "../components/Select";
 import Modal from "../components/Modal";
 import ConfirmModal from "../components/ConfirmModal";
+import courseService from "../services/courseService";
 
 const EMPTY_FORM = { id: "", name: "", credits: "", dept: "" };
 
-export default function CourseManagementPage({ courses, setCourses, depts }) {
+export default function CourseManagementPage({ courses, setCourses, depts, loadAllData }) {
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -24,13 +25,27 @@ export default function CourseManagementPage({ courses, setCourses, depts }) {
   const setField = (key) => (val) => setForm((f) => ({ ...f, [key]: val }));
 
   const handleSave = () => {
-    const entry = { ...form, credits: Number(form.credits) };
+    const dept = depts.find((d) => d.name === form.dept);
+    const payload = { ...form, credits: Number(form.credits), departmentId: dept?._id || "" };
     if (modal.mode === "add") {
-      setCourses((prev) => [...prev, entry]);
+      courseService
+        .create(payload)
+        .then((created) => {
+          loadAllData();
+          setCourses((prev) => [...prev, created]);
+        })
+        .catch((error) => alert(error.response?.data?.message || "Không thể thêm môn học."))
+        .finally(() => setModal(null));
     } else {
-      setCourses((prev) => prev.map((c) => (c.id === form.id ? entry : c)));
+      courseService
+        .update(modal.item._id, payload)
+        .then((updated) => {
+          loadAllData();
+          setCourses((prev) => prev.map((c) => (c._id === updated._id ? updated : c)));
+        })
+        .catch((error) => alert(error.response?.data?.message || "Không thể cập nhật môn học."))
+        .finally(() => setModal(null));
     }
-    setModal(null);
   };
 
   return (
@@ -66,7 +81,7 @@ export default function CourseManagementPage({ courses, setCourses, depts }) {
                   <div style={S.row(6)}>
                     <Btn size="sm" variant="secondary" onClick={() => {
                       setForm({ id: c.id, name: c.name, credits: String(c.credits), dept: c.dept });
-                      setModal({ mode: "edit" });
+                      setModal({ mode: "edit", item: c });
                     }}>Edit</Btn>
                     <Btn size="sm" variant="danger" onClick={() => setDeleteTarget(c)}>Delete</Btn>
                   </div>
@@ -107,7 +122,13 @@ export default function CourseManagementPage({ courses, setCourses, depts }) {
       {deleteTarget && (
         <ConfirmModal
           message={`Delete course "${deleteTarget.name}"?`}
-          onConfirm={() => { setCourses((prev) => prev.filter((c) => c.id !== deleteTarget.id)); setDeleteTarget(null); }}
+          onConfirm={() => {
+            courseService
+              .delete(deleteTarget._id)
+              .then(() => setCourses((prev) => prev.filter((c) => c._id !== deleteTarget._id)))
+              .catch((error) => alert(error.response?.data?.message || "Không thể xóa môn học."))
+              .finally(() => setDeleteTarget(null));
+          }}
           onCancel={() => setDeleteTarget(null)}
         />
       )}

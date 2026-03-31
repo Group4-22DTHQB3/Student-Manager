@@ -2,18 +2,29 @@ import { useState } from "react";
 import { C, S } from "../constants/styles";
 import Btn from "../components/Btn";
 import Input from "../components/Input";
+import authService from "../services/authService";
 
 export default function LoginPage({ onLogin }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!username || !password) {
       setError("Please fill in all fields.");
       return;
     }
-    onLogin(username);
+    try {
+      setSubmitting(true);
+      setError("");
+      const data = await authService.login(username, password);
+      await onLogin(data.user, data.token);
+    } catch (err) {
+      setError(err.response?.data?.message || "Login failed.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -66,7 +77,7 @@ export default function LoginPage({ onLogin }) {
 
         <div style={{ textAlign: "center" }}>
           <Btn onClick={handleLogin} style={{ padding: "10px 48px", fontSize: 15 }}>
-            Login
+            {submitting ? "Logging in..." : "Login"}
           </Btn>
         </div>
       </div>

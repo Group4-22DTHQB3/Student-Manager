@@ -3,29 +3,45 @@ import { C, S } from "../constants/styles";
 import Btn from "../components/Btn";
 import Input from "../components/Input";
 import Select from "../components/Select";
+import enrollmentService from "../services/enrollmentService";
 
-export default function GradeManagementPage({ students, classes, courses }) {
+export default function GradeManagementPage({ classes, courses }) {
   const [cls, setCls] = useState("");
   const [course, setCourse] = useState("");
+  const [semester, setSemester] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
-  const [grades, setGrades] = useState({});
+  const [rows, setRows] = useState([]);
   const [toast, setToast] = useState("");
 
-  const visibleStudents = students.filter((s) => !cls || s.cls === cls);
-  const filtered = visibleStudents.filter(
+  const filtered = rows.filter(
     (s) =>
       !search ||
       s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.id.toLowerCase().includes(search.toLowerCase())
+      String(s.studentId || "").toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleLoad = () => {
-    if (cls && course) setLoaded(true);
+  const handleLoad = async () => {
+    if (!cls || !course || !semester) return;
+    try {
+      const selectedCourse = courses.find((c) => c.name === course);
+      const selectedClass = classes.find((c) => c.name === cls);
+      const data = await enrollmentService.getStudentsForGrading(
+        selectedClass?._id,
+        selectedCourse?._id,
+        semester
+      );
+      setRows(data);
+      setLoaded(true);
+    } catch (error) {
+      showToast(error.response?.data?.message || "Không tải được danh sách nhập điểm.");
+    }
   };
 
-  const setGrade = (sid, field, val) =>
-    setGrades((g) => ({ ...g, [sid]: { ...(g[sid] || {}), [field]: val } }));
+  const setGrade = (enrollmentId, field, val) =>
+    setRows((prev) =>
+      prev.map((row) => (row.enrollmentId === enrollmentId ? { ...row, [field]: val } : row))
+    );
 
   const showToast = (msg) => {
     setToast(msg);
@@ -48,6 +64,10 @@ export default function GradeManagementPage({ students, classes, courses }) {
             <label style={S.label}>Course</label>
             <Select value={course} onChange={setCourse} options={courses.map((c) => c.name)} />
           </div>
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <label style={S.label}>Semester</label>
+          <Select value={semester} onChange={setSemester} options={["Semester 1", "Semester 2", "Summer"]} />
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
           <Btn onClick={handleLoad}>Load Grades</Btn>
@@ -72,21 +92,21 @@ export default function GradeManagementPage({ students, classes, courses }) {
               </thead>
               <tbody>
                 {filtered.map((s) => (
-                  <tr key={s.id}>
-                    <td style={S.td}>{s.id}</td>
+                  <tr key={s.enrollmentId}>
+                    <td style={S.td}>{s.studentId}</td>
                     <td style={S.td}>{s.name}</td>
                     <td style={S.td}>
                       <Input
-                        value={(grades[s.id] || {}).midterm || ""}
-                        onChange={(v) => setGrade(s.id, "midterm", v)}
+                        value={s.midtermScore}
+                        onChange={(v) => setGrade(s.enrollmentId, "midtermScore", v)}
                         type="number"
                         style={{ width: 120 }}
                       />
                     </td>
                     <td style={S.td}>
                       <Input
-                        value={(grades[s.id] || {}).final || ""}
-                        onChange={(v) => setGrade(s.id, "final", v)}
+                        value={s.finalScore}
+                        onChange={(v) => setGrade(s.enrollmentId, "finalScore", v)}
                         type="number"
                         style={{ width: 120 }}
                       />
@@ -104,7 +124,25 @@ export default function GradeManagementPage({ students, classes, courses }) {
             </table>
           </div>
           <div style={{ ...S.row(10), justifyContent: "flex-end" }}>
-            <Btn onClick={() => showToast("✅ Grades saved successfully!")}>Save Grades</Btn>
+            <Btn
+              onClick={async () => {
+                try {
+                  await Promise.all(
+                    rows.map((row) =>
+                      enrollmentService.updateGrade(row.enrollmentId, {
+                        midtermScore: row.midtermScore === "" ? null : Number(row.midtermScore),
+                        finalScore: row.finalScore === "" ? null : Number(row.finalScore),
+                      })
+                    )
+                  );
+                  showToast("✅ Grades saved successfully!");
+                } catch (error) {
+                  showToast(error.response?.data?.message || "❌ Failed to save grades.");
+                }
+              }}
+            >
+              Save Grades
+            </Btn>
             <Btn variant="secondary" onClick={() => setLoaded(false)}>Cancel</Btn>
           </div>
         </div>
