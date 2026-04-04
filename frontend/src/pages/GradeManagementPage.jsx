@@ -14,6 +14,29 @@ export default function GradeManagementPage({ classes, courses }) {
   const [rows, setRows] = useState([]);
   const [toast, setToast] = useState("");
 
+  // Find the selected class object to get its departmentId
+  const selectedClassObj = classes.find((c) => c.name === cls);
+
+  // Filter courses to only those sharing the same department as the selected class
+  const filteredCourseOptions = cls && selectedClassObj
+    ? courses.filter((c) => c.departmentId === selectedClassObj.departmentId)
+    : courses;
+
+  // When class changes, reset course if it no longer belongs to the new dept
+  const handleClassChange = (val) => {
+    setCls(val);
+    const newClassObj = classes.find((c) => c.name === val);
+    if (newClassObj && course) {
+      const currentCourseObj = courses.find((c) => c.name === course);
+      if (currentCourseObj?.departmentId !== newClassObj.departmentId) {
+        setCourse("");
+      }
+    }
+    if (!val) setCourse("");
+    setLoaded(false);
+    setRows([]);
+  };
+
   const filtered = rows.filter(
     (s) =>
       !search ||
@@ -56,21 +79,46 @@ export default function GradeManagementPage({ classes, courses }) {
       <div style={S.card}>
         <div style={S.sectionTitle}>Select Class and Course</div>
         <div style={S.grid2}>
+          {/* Class */}
           <div>
             <label style={S.label}>Class</label>
-            <Select value={cls} onChange={setCls} options={classes.map((c) => c.name)} />
+            <Select value={cls} onChange={handleClassChange} options={classes.map((c) => c.name)} />
           </div>
+
+          {/* Course — filtered by the department of the selected class */}
           <div>
-            <label style={S.label}>Course</label>
-            <Select value={course} onChange={setCourse} options={courses.map((c) => c.name)} />
+            <label style={S.label}>
+              Course
+              {cls && (
+                <span style={{ fontWeight: 400, color: C.textMuted, marginLeft: 6 }}>
+                  ({filteredCourseOptions.length} available)
+                </span>
+              )}
+            </label>
+            <Select
+              value={course}
+              onChange={setCourse}
+              options={filteredCourseOptions.map((c) => c.name)}
+            />
           </div>
         </div>
+
         <div style={{ marginTop: 14 }}>
           <label style={S.label}>Semester</label>
           <Select value={semester} onChange={setSemester} options={["Semester 1", "Semester 2", "Summer"]} />
         </div>
+
+        {/* Hint */}
+        {cls && selectedClassObj && (
+          <div style={{ marginTop: 10, fontSize: 12, color: C.textMuted }}>
+            Showing courses from the same department as <strong>{cls}</strong>.
+          </div>
+        )}
+
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
-          <Btn onClick={handleLoad}>Load Grades</Btn>
+          <Btn onClick={handleLoad} disabled={!cls || !course || !semester}>
+            Load Grades
+          </Btn>
         </div>
       </div>
 

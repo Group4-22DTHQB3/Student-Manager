@@ -24,7 +24,28 @@ export default function StudentManagementPage({
   const [form, setForm] = useState(EMPTY_FORM);
 
   const deptOptions = depts.map((d) => d.name);
-  const classOptions = classes.map((c) => c.name);
+
+  // Classes filtered by selected department filter
+  const filteredClassOptions = filterDept
+    ? classes.filter((c) => {
+        const classDept = depts.find((d) => d._id === c.departmentId);
+        return classDept?.name === filterDept;
+      })
+    : classes;
+
+  // Classes filtered by selected department in the form (Add/Edit modal)
+  const formClassOptions = form.dept
+    ? classes.filter((c) => {
+        const classDept = depts.find((d) => d._id === c.departmentId);
+        return classDept?.name === form.dept;
+      })
+    : classes;
+
+  // When dept filter changes, reset class filter
+  const handleDeptFilterChange = (val) => {
+    setFilterDept(val);
+    setFilterClass("");
+  };
 
   const filtered = students.filter(
     (s) =>
@@ -89,7 +110,14 @@ export default function StudentManagementPage({
     }
   };
 
-  const setField = (key) => (val) => setForm((f) => ({ ...f, [key]: val }));
+  const setField = (key) => (val) => {
+    setForm((f) => {
+      const updated = { ...f, [key]: val };
+      // When department changes in form, reset class selection
+      if (key === "dept") updated.cls = "";
+      return updated;
+    });
+  };
 
   return (
     <div>
@@ -98,12 +126,40 @@ export default function StudentManagementPage({
       {/* Toolbar */}
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
         <Input value={search} onChange={setSearch} placeholder="Search..." style={{ width: 220 }} />
-        <Select value={filterDept} onChange={setFilterDept} options={deptOptions} style={{ width: 180 }} />
-        <Select value={filterClass} onChange={setFilterClass} options={classOptions} style={{ width: 150 }} />
+
+        {/* Department filter */}
+        <Select
+          value={filterDept}
+          onChange={handleDeptFilterChange}
+          options={deptOptions}
+          style={{ width: 180 }}
+        />
+
+        {/* Class filter — scoped to selected department */}
+        <Select
+          value={filterClass}
+          onChange={setFilterClass}
+          options={filteredClassOptions.map((c) => c.name)}
+          style={{ width: 150 }}
+        />
+
         <Btn onClick={openAdd} style={{ marginLeft: "auto" }}>
           Add New Student
         </Btn>
       </div>
+
+      {/* Hint */}
+      {filterDept && (
+        <div style={{ marginBottom: 10, fontSize: 12, color: C.textMuted }}>
+          Filtering by department: <strong>{filterDept}</strong> — showing {filteredClassOptions.length} class(es).
+          <span
+            style={{ marginLeft: 8, color: C.primary, cursor: "pointer", textDecoration: "underline" }}
+            onClick={() => { setFilterDept(""); setFilterClass(""); }}
+          >
+            Clear
+          </span>
+        </div>
+      )}
 
       {/* Table */}
       <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden" }}>
@@ -151,8 +207,29 @@ export default function StudentManagementPage({
             <div><label style={S.label}>Full name</label><Input value={form.name} onChange={setField("name")} /></div>
             <div><label style={S.label}>Date of birth</label><Input value={form.dob} onChange={setField("dob")} type="date" /></div>
             <div><label style={S.label}>Gender</label><Select value={form.gender} onChange={setField("gender")} options={["Male", "Female", "Other"]} /></div>
-            <div><label style={S.label}>Department</label><Select value={form.dept} onChange={setField("dept")} options={deptOptions} /></div>
-            <div><label style={S.label}>Class</label><Select value={form.cls} onChange={setField("cls")} options={classOptions} /></div>
+
+            {/* Department — selecting this resets Class */}
+            <div>
+              <label style={S.label}>Department</label>
+              <Select value={form.dept} onChange={setField("dept")} options={deptOptions} />
+            </div>
+
+            {/* Class — filtered by selected department in form */}
+            <div>
+              <label style={S.label}>
+                Class
+                {form.dept && (
+                  <span style={{ fontWeight: 400, color: C.textMuted, marginLeft: 6 }}>
+                    ({formClassOptions.length})
+                  </span>
+                )}
+              </label>
+              <Select
+                value={form.cls}
+                onChange={setField("cls")}
+                options={formClassOptions.map((c) => c.name)}
+              />
+            </div>
           </div>
           <div style={{ marginTop: 16 }}>
             <label style={S.label}>Email</label>

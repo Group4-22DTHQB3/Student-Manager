@@ -40,7 +40,7 @@ export default function App() {
       const nextPath = nextPage === "login" ? "/" : `/${nextPage}`;
       window.history.pushState({}, "", nextPath);
     } catch {
-      // Nếu môi trường không hỗ trợ (SSR/khác) thì bỏ qua.
+      
     }
   };
 

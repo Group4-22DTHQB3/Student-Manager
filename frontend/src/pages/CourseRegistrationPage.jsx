@@ -10,11 +10,45 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
   const [selectAll, setSelectAll] = useState(false);
   const [toast, setToast] = useState("");
 
+  // ── Derived filter options based on selections ─────────────────────────────
+
+  // Classes filtered by selected department
+  const filteredClassOptions = filters.dept
+    ? classes.filter((c) => {
+        const classDept = depts.find((d) => d._id === c.departmentId);
+        return classDept?.name === filters.dept;
+      })
+    : classes;
+
+  // Courses filtered by selected department
+  const filteredCourseOptions = filters.dept
+    ? courses.filter((c) => {
+        const courseDept = depts.find((d) => d._id === c.departmentId);
+        return courseDept?.name === filters.dept;
+      })
+    : courses;
+
+  // ── Visible students based on dept + class filters ─────────────────────────
   const visibleStudents = students.filter(
     (s) =>
       (!filters.dept || s.dept === filters.dept) &&
       (!filters.cls || s.cls === filters.cls)
   );
+
+  // ── Filter change handler — reset dependent filters on dept change ─────────
+  const setFilter = (key) => (val) => {
+    setFilters((f) => {
+      const updated = { ...f, [key]: val };
+      if (key === "dept") {
+        updated.cls = "";
+        updated.course = "";
+      }
+      return updated;
+    });
+    // Reset student selection when filters change
+    setSelected([]);
+    setSelectAll(false);
+  };
 
   const toggleAll = (checked) => {
     setSelectAll(checked);
@@ -31,8 +65,6 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
     setTimeout(() => setToast(""), 2500);
   };
 
-  const setFilter = (key) => (val) => setFilters((f) => ({ ...f, [key]: val }));
-
   return (
     <div>
       <h1 style={S.pageTitle}>Bulk Course Registration</h1>
@@ -41,22 +73,75 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
       <div style={S.card}>
         <div style={S.sectionTitle}>Filters</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 16 }}>
-          {[
-            ["Department", "dept", depts.map((d) => d.name)],
-            ["Class", "cls", classes.map((c) => c.name)],
-            ["Semester", "semester", ["Semester 1", "Semester 2", "Summer"]],
-            ["Course", "course", courses.map((c) => c.name)],   // ← Sửa thành name cho dễ nhìn
-          ].map(([label, key, opts]) => (
-            <div key={key}>
-              <label style={S.label}>{label}</label>
-              <Select 
-                value={filters[key]} 
-                onChange={setFilter(key)} 
-                options={opts} 
-              />
-            </div>
-          ))}
+
+          {/* Department */}
+          <div>
+            <label style={S.label}>Department</label>
+            <Select
+              value={filters.dept}
+              onChange={setFilter("dept")}
+              options={depts.map((d) => d.name)}
+            />
+          </div>
+
+          {/* Class — filtered by department */}
+          <div>
+            <label style={S.label}>
+              Class
+              {filters.dept && (
+                <span style={{ fontWeight: 400, color: C.textMuted, marginLeft: 6 }}>
+                  ({filteredClassOptions.length})
+                </span>
+              )}
+            </label>
+            <Select
+              value={filters.cls}
+              onChange={setFilter("cls")}
+              options={filteredClassOptions.map((c) => c.name)}
+            />
+          </div>
+
+          {/* Semester */}
+          <div>
+            <label style={S.label}>Semester</label>
+            <Select
+              value={filters.semester}
+              onChange={setFilter("semester")}
+              options={["Semester 1", "Semester 2", "Summer"]}
+            />
+          </div>
+
+          {/* Course — filtered by department */}
+          <div>
+            <label style={S.label}>
+              Course
+              {filters.dept && (
+                <span style={{ fontWeight: 400, color: C.textMuted, marginLeft: 6 }}>
+                  ({filteredCourseOptions.length})
+                </span>
+              )}
+            </label>
+            <Select
+              value={filters.course}
+              onChange={setFilter("course")}
+              options={filteredCourseOptions.map((c) => c.name)}
+            />
+          </div>
+
         </div>
+
+        {/* Hint when dept is selected */}
+        {filters.dept && (
+          <div style={{ marginTop: 10, fontSize: 12, color: C.textMuted }}>
+            Showing classes and courses belonging to <strong>{filters.dept}</strong>.
+            <span
+              style={{ marginLeft: 8, color: C.primary, cursor: "pointer", textDecoration: "underline" }}
+              onClick={() => setFilter("dept")("")}
+            >
+              Clear department filter
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Student Selection */}
@@ -64,7 +149,7 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
         <div style={S.sectionTitle}>Student Selection</div>
         <label style={{ ...S.row(8), fontSize: 14, cursor: "pointer", marginBottom: 12 }}>
           <input type="checkbox" checked={selectAll} onChange={(e) => toggleAll(e.target.checked)} />
-          Select All
+          Select All ({visibleStudents.length} students)
         </label>
         <div style={{ border: `1px solid ${C.border}`, borderRadius: 6, padding: 12, minHeight: 120, background: C.white }}>
           {visibleStudents.map((s) => (
@@ -96,7 +181,7 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
               }
 
               try {
-                const selectedCourse = courses.find((c) => c.name === filters.course);  // ← Sửa tìm theo name
+                const selectedCourse = courses.find((c) => c.name === filters.course);
                 const selectedStudents = students
                   .filter((s) => selected.includes(s.id))
                   .map((s) => s._id);
@@ -113,7 +198,7 @@ export default function CourseRegistrationPage({ students, depts, classes, cours
                 });
 
                 showToast(`✅ Đã đăng ký ${selected.length} sinh viên vào môn ${filters.course}`);
-                setSelected([]);        // Reset lựa chọn sau khi đăng ký
+                setSelected([]);
                 setSelectAll(false);
               } catch (error) {
                 showToast(error.response?.data?.message || "❌ Đăng ký thất bại.");
